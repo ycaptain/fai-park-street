@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+*.pyc
+*.pdf
+*.gz
+*.zip
+*.parquet
+*.csv
+*.json
+*.jsonl
+*.sha256
+*.log
+.DS_Store
+study/figures/
+study/pilot/feb/summary.md
