@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from zipfile import ZipFile
 
-ARCHIVE_SHA256 = "b6a79d8ed164f25df3ce9c5136cb9e41f58d91167a4401fc79cf853050c2f46b"
+ARCHIVE_SHA256 = "a779a3de952f9fe9f77f08f00e5b0a07bc082e5f8234e71f281a4685a6b5858b"
 
 
 def prepare(archive, dest):

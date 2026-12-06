@@ -16,3 +16,4 @@ python3 candidates.py
 
 python3 decision_tests.py
 python3 article_tables.py
+python3 decomposition.py > decomposition.json
