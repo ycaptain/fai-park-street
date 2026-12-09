@@ -1,24 +1,69 @@
-"""Post-test teaching case. Find a visible Orange near miss, no model selection."""
-from routes import *
-c=json.load(open('clock.json'));pool=defaultdict(list)
-for i,r in enumerate(stream('scored')):
- if r['picks']['tracker']==0 and r['picks']['eta']==1 and r['y'][0]<r['y'][1]:pool[r['day']].append((i,r))
-out=[]
-for day,s in stream('test'):
- ev,_=parse(s)
- for i,r in pool[day]:
-  t=r['t'];ready=t+c['R'][2]+180
-  runs={}
-  for ts,k,key in sorted((ts,k,key)for k,key,ts in s if k.startswith('O')and t-3600<=ts<=t-60):runs[key]=(ts,k)
-  choices=sorted((ts+c[k][2],key,k,ts)for key,(ts,k)in runs.items() if k in c and ts+c[k][2]>=ready)
-  if not choices:continue
-  eta,key,k,ts=choices[0]
-  obs=ev.get(('Odwnxg',key))
-  if not obs or obs>=r['u']+180 or eta-ready>60 or obs<t:continue
-  row=dict(run=key,index=i,trip=r,slack=eta-ready,ready=r['u']+180,observed=obs,early=r['u']+180-obs,
-    diff=r['y'][1]-r['y'][0],stop=k,range=[round(ts+c[k][j]-ready)for j in (0,4)])
-  out.append(row)
-print('found',len(out))
-o=max(out,key=lambda r:r["early"])
-print(o)
-json.dump(o,open('example.json','w'),indent=1)
+"""Select the February near miss after scoring the winter trips."""
+
+from collections import defaultdict
+import json
+from pathlib import Path
+
+from routes import parse, stream
+
+
+def first_orange(stops, clock, start, ready):
+    # Only the last visible stop of each train can support a projection.
+    reports = sorted(
+        (time, station, run)
+        for station, run, time in stops
+        if station.startswith("O") and start - 3600 <= time <= start - 60
+    )
+    latest = {run: (time, station) for time, station, run in reports}
+    choices = []
+    for run, (time, station) in latest.items():
+        if station in clock:
+            arrival = time + clock[station][2]
+            if arrival >= ready:
+                choices.append((arrival, run, station, time))
+    return min(choices, default=None)
+
+
+def near_misses(clock):
+    by_day = defaultdict(list)
+    for index, trip in enumerate(stream("scored")):
+        picks = trip["picks"]
+        green, orange = trip["y"]
+        if picks["tracker"] == 0 and picks["eta"] == 1 and green < orange:
+            by_day[trip["day"]].append((index, trip))
+
+    for day, stops in stream("test"):
+        events, _ = parse(stops)
+        for index, trip in by_day[day]:
+            start = trip["t"]
+            ready = start + clock["R"][2] + 180
+            candidate = first_orange(stops, clock, start, ready)
+            if candidate is None:
+                continue
+            arrival, run, station, report = candidate
+            observed = events.get(("Odwnxg", run))
+            actual_ready = trip["u"] + 180
+            if (
+                not observed
+                or not start <= observed < actual_ready
+                or arrival - ready > 60
+            ):
+                continue
+            yield dict(
+                run=run,
+                index=index,
+                trip=trip,
+                slack=arrival - ready,
+                ready=actual_ready,
+                observed=observed,
+                early=actual_ready - observed,
+                diff=trip["y"][1] - trip["y"][0],
+                stop=station,
+                range=[round(report + clock[station][q] - ready) for q in (0, 4)],
+            )
+
+
+if __name__ == "__main__":
+    clock = json.loads(Path("clock.json").read_text())
+    example = max(near_misses(clock), key=lambda trip: trip["early"])
+    Path("example.json").write_text(json.dumps(example, indent=1))

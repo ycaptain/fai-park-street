@@ -1,37 +1,54 @@
-import heapq, json, gzip
+"""Check the point ETA rule against uniform-cost search on the two routes."""
 
-C = json.load(open("../campus/clock.json"))
+import gzip
+import heapq
+import json
+from pathlib import Path
 
 
-def search(eta):
+def search(eta, clock):
     edges = {}
-    for j, l in enumerate("GO"):
-        ready = 180 + (C["R"][2] if j else 0)
-        ride = C[l][2]
-        walk = (360, 540)[j]
-        costs = [ready, eta[j] - ready - ride - walk, ride, walk]
-        assert min(costs) >= 0
-        nodes = ["Park", l + " platform", l + " boarded", l + " exit", "Curry"]
-        for a, b, c in zip(nodes, nodes[1:], costs):
-            edges.setdefault(a, []).append((b, c, j))
+    for action, line in enumerate("GO"):
+        ready = 180 + (clock["R"][2] if line == "O" else 0)
+        ride = clock[line][2]
+        walk = 360 if line == "G" else 540
+        wait = eta[action] - ready - ride - walk
+        durations = (ready, wait, ride, walk)
+        if min(durations) < 0:
+            raise ValueError(f"Negative edge cost on {line}: {durations}")
+        path = ["Park", f"{line} platform", f"{line} boarded", f"{line} exit", "Curry"]
+        for start, end, seconds in zip(path, path[1:], durations):
+            edges.setdefault(start, []).append((end, seconds, action))
+
+    # The action breaks ties in favor of Green (0).
     frontier = [(0, -1, "Park")]
     trace = []
     while frontier:
-        g, j, node = heapq.heappop(frontier)
-        trace.append([node, g])
+        elapsed, action, node = heapq.heappop(frontier)
+        trace.append([node, elapsed])
         if node == "Curry":
-            return j, g, trace
-        for b, c, k in edges[node]:
-            heapq.heappush(frontier, (g + c, k, b))
+            return action, elapsed, trace
+        for end, seconds, route in edges[node]:
+            heapq.heappush(frontier, (elapsed + seconds, route, end))
+    raise ValueError("Neither route reaches Curry")
 
 
-idx = json.load(open("../campus/example.json"))["index"]
-for i, r in enumerate(map(json.loads, gzip.open("../campus/rides_test.gz", "rt"))):
-    eta = r["eta"]
-    j, g, t = search(eta)
-    assert j == int(eta[0] > eta[1]) and g == min(eta)
-    if i == idx:
-        example = t
-assert i + 1 == 9463
-json.dump(dict(matches=i + 1, trace=example), open("ucs.json", "w"))
-print(example)
+def main():
+    campus = Path("../campus")
+    clock = json.loads((campus / "clock.json").read_text())
+    selected = json.loads((campus / "example.json").read_text())["index"]
+    example = None
+    with gzip.open(campus / "rides_test.gz", "rt") as trips:
+        for count, trip in enumerate(map(json.loads, trips), start=1):
+            eta = trip["eta"]
+            action, elapsed, trace = search(eta, clock)
+            assert action == int(eta[0] > eta[1]) and elapsed == min(eta)
+            if count - 1 == selected:
+                example = trace
+    assert count == 9463 and example is not None
+    Path("ucs.json").write_text(json.dumps(dict(matches=count, trace=example)))
+    print(example)
+
+
+if __name__ == "__main__":
+    main()
