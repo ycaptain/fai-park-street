@@ -4,14 +4,15 @@ import csv
 import gzip
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, "campus")
+sys.path.insert(0, str(Path(__file__).resolve().parent / "campus"))
 from routes import cases, stream, parse
 from fit import saving
+from columns import ETA, GROUPS, missing_trains
 
 
 def fit_threshold(z, y):
@@ -41,9 +42,9 @@ def verify_sweep():
 
 
 def design(x):
-    z = x[:, 16] - x[:, 45]
-    pattern = 2 * (x[:, 17] == 0).astype(int) + (x[:, 46] == 0)
-    return z, pattern
+    green, orange = x[:, ETA].T
+    no_green, no_orange = missing_trains(x).T
+    return green - orange, 2 * no_green + no_orange
 
 
 def fit():
@@ -54,7 +55,7 @@ def fit():
     global_cut, total = fit_threshold(z, y)
     info = {"global": dict(n=len(z), threshold=global_cut, total=total)}
     cuts = []
-    for g, name in enumerate(("both", "green_only", "orange_only", "neither")):
+    for g, name in enumerate(GROUPS):
         m = groups == g
         cut, cost = fit_threshold(z[m], y[m]) if m.any() else (global_cut, 0)
         info[name] = dict(n=int(m.sum()), threshold=cut, total=cost)
@@ -81,8 +82,6 @@ def scan_pairs(day, raw, rows, transfer):
                 return None
 
     for r in rows:
-        if r["day"] != day:
-            continue
         t = r["t"]
         g = leg("Gpktrm", "Gnuniv", t + transfer, 360)
         o = leg("Odwnxg", "Orugg", events["Rdwnxg", r["id"]] + transfer, 540)
@@ -135,11 +134,14 @@ def evaluate():
             for r in cases(day, raw, clock, Counter(), transfer=transfer):
                 by_key[(day, r["t"], r["id"])] = r["y"]
         outcomes[transfer] = by_key
+    by_day = defaultdict(list)
+    for trip in observations:
+        by_day[trip["day"]].append(trip)
     for transfer in (120, 180, 240):
         slow = dict(
             item
             for d, raw in test_days
-            for item in scan_pairs(d, raw, observations, transfer)
+            for item in scan_pairs(d, raw, by_day[d], transfer)
         )
         assert set(slow) == set(keys).intersection(outcomes[transfer])
         assert all(np.array_equal(outcomes[transfer][k], v) for k, v in slow.items())

@@ -5,6 +5,7 @@ import sys, json, csv
 sys.path.insert(0, "campus")
 from fit import HGB, HGC, params, IsotonicRegression, saving
 from routes import stream, cases, Counter, datetime, tz
+from columns import ETA, SUMMARY
 from policy_search import predicates, fit_tree, predict, check
 import numpy as np
 
@@ -17,7 +18,7 @@ val = [r for r in rows if r["day"] >= "2025-10"]
 
 def arrays(rows):
     X, E, Y = [np.array([r[k] for r in rows]) for k in ("full", "eta", "y")]
-    assert np.array_equal(E, X[:, [16, 45]])
+    assert np.array_equal(E, X[:, ETA])
     assert np.array_equal(X[:, [3, 4, 5, 6]], X[:, [12, 13, 41, 42]])
     return X, E, Y
 
@@ -36,8 +37,8 @@ assert out["train"]["exact"]["cost"] <= out["train"]["greedy"]["cost"]
 print(out, flush=True)
 cols = {
     "full": np.arange(65),
-    "summary": np.r_[0:18, 36:47],
-    "etaFit": np.array([16, 45]),
+    "summary": SUMMARY,
+    "etaFit": ETA,
 }
 models = {k: HGB(**params).fit(X[:, j], Y[:, 0] - Y[:, 1]) for k, j in cols.items()}
 risk = []

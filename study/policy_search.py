@@ -3,6 +3,8 @@
 from functools import lru_cache
 import numpy as np
 
+from columns import CANDIDATES, HEADWAY
+
 
 def predicates(X, eta, clock):
     names = []
@@ -20,8 +22,8 @@ def predicates(X, eta, clock):
         assert min(wait) >= 0
         for t in (30, 90, 180, 300):
             add(f"{route} wait <= {t}", wait <= t)
-        add(f"{route} no candidate", X[:, 17 + 29 * j] == 0)
-        add(f"{route} headway <= 600", X[:, 14 + 29 * j] <= 600)
+        add(f"{route} no candidate", X[:, CANDIDATES[j]] == 0)
+        add(f"{route} headway <= 600", X[:, HEADWAY[j]] <= 600)
     return names, np.stack(cols, axis=1)
 
 
@@ -56,7 +58,6 @@ def fit_tree(P, Y, depth=3, minimum=50, greedy=False):
             return best
         chosen = None
         for k, mask in enumerate(masks):
-            # Intersect with the parent before taking its relative complement.
             L = S & mask
             R = S ^ L
             if min(L.bit_count(), R.bit_count()) < minimum:

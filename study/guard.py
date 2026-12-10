@@ -8,6 +8,7 @@ import numpy as np
 sys.path.insert(0, "campus")
 from routes import stream, parse, tz, cases, Counter
 from fit import saving
+from columns import STOP_COUNT
 
 C = json.load(open("campus/clock.json"))
 peak = "2026-09-20"
@@ -35,6 +36,7 @@ with (
     gzip.open("eligible.csv.gz", "rt") as fi,
     gzip.open("decisions.csv.gz", "rt") as fd,
 ):
+    stop_columns = [f"x{i}" for i in STOP_COUNT]
     obs = []
     labels = []
     dates = []
@@ -42,7 +44,7 @@ with (
     for v, r in zip(csv.DictReader(fi), csv.DictReader(fd), strict=True):
         assert (v["day"], v["t"], v["run"]) == (r["day"], r["t"], r["run"])
         dates.append(v["day"])
-        obs.append([float(v[k]) > 0 for k in ("x15", "x44")])
+        obs.append([float(v[k]) > 0 for k in stop_columns])
         labels.append([float(v[k]) if v[k] else np.nan for k in ("green", "orange")])
         picks.append([int(r[k]) for k in ("point", "corrected", "small", "full")])
 a = np.array(picks)

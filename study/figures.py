@@ -64,18 +64,20 @@ fig.savefig(out / "contrasts.pdf")
 plt.close(fig)
 fig, ax = plt.subplots(figsize=(3.4, 1.58))
 y = w["example"]
+first_green = next(i for i, gap in enumerate(y) if gap <= 0)
+markers = [0, first_green, len(y) - 1]
 ax.axhline(0, c="#9ca7a9", lw=0.9)
 ax.plot(y, color=blue, lw=1.6)
-ax.scatter([0, 74, 120], [y[0], y[74], y[120]], color=[blue, red, teal], s=18, zorder=5)
-ax.text(6, 128, "Start +143.5 s", fontsize=8)
-ax.text(114, 47, "Tree 74", ha="right", color=red)
+ax.scatter(markers, [y[i] for i in markers], color=[blue, red, teal], s=18, zorder=5)
+ax.text(6, 128, f"Start {y[0]:+.1f} s".replace("-", "−"), fontsize=8)
+ax.text(114, 47, f"Tree {first_green}", ha="right", color=red)
 ax.annotate(
     "",
-    xy=(74, -6),
+    xy=(first_green, round(y[first_green])),
     xytext=(91, 45),
     arrowprops=dict(arrowstyle="->", lw=0.8, color=red),
 )
-ax.text(6, -38, "Final −31.7 s", ha="left", color=teal)
+ax.text(6, -38, f"Final {y[-1]:+.1f} s".replace("-", "−"), ha="left", color=teal)
 ax.set(
     ylim=(-57, 160),
     xlim=(-3, 124),

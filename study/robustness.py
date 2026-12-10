@@ -1,11 +1,11 @@
-"""Post hoc diagnostic contrasts. Fitted models use 2025 data. Caps are exploratory.
-No silent complete-pair requirement for predictors. Scoring boundaries are explicit."""
+"""Predict on all departures, then compare trips with both routes observed."""
 
 import gzip, csv, sys, json, datetime
 import numpy as np
 
 sys.path.insert(0, "campus")
 from fit import stream, HGB, params, saving
+from columns import ETA, SUMMARY, missing_trains
 from policy_search import fit_tree, predicates, predict
 
 C = json.load(open("campus/clock.json"))
@@ -13,22 +13,20 @@ training = [r for r in stream("campus/rides_dev") if r["day"] < "2025-10"]
 X = np.array([r["full"] for r in training])
 Y = np.array([r["y"] for r in training])
 D = Y[:, 0] - Y[:, 1]
-eta = lambda X: X[:, [16, 45]]
-absent = lambda X: X[:, [17, 46]] == 0
 
 
 def views(x):
     return dict(
-        two=eta(x),
-        four=np.c_[eta(x), absent(x)],
-        small=x[:, np.r_[0:18, 36:47]],
+        two=x[:, ETA],
+        four=np.c_[x[:, ETA], missing_trains(x)],
+        small=x[:, SUMMARY],
         full=x,
     )
 
 
 models = {k: HGB(**params).fit(z, D) for k, z in views(X).items()}
-off = np.array([(Y - eta(X))[absent(X)[:, j], j].mean() for j in range(2)])
-P = predicates(X, eta(X), C)[1]
+off = np.array([(Y - X[:, ETA])[missing_trains(X)[:, j], j].mean() for j in range(2)])
+P = predicates(X, X[:, ETA], C)[1]
 trees = {k: fit_tree(P, Y, greedy=k == "greedy")[1] for k in ("exact", "greedy")}
 with gzip.open("eligible.csv.gz", "rt") as f:
     data = csv.reader(f)
@@ -59,11 +57,11 @@ for i, r in zip(arr[complete & winter], stream("campus/rides_test"), strict=True
 f = {k: models[k].predict(z) for k, z in views(x).items()}
 choice = {k: (v > 0).astype(int) for k, v in f.items()}
 choice.update(
-    point=eta(x).argmin(1),
-    corrected=(eta(x) + absent(x) * off).argmin(1),
+    point=x[:, ETA].argmin(1),
+    corrected=(x[:, ETA] + missing_trains(x) * off).argmin(1),
     orange=np.ones(len(rows), int),
 )
-Q = predicates(x, eta(x), C)[1]
+Q = predicates(x, x[:, ETA], C)[1]
 choice.update({k: predict(t, Q) for k, t in trees.items()})
 cost = {k: y[arr, a] for k, a in choice.items()}
 for tag, window in [("winter", winter), ("dec", dec)]:
@@ -85,25 +83,20 @@ def compare(mask, k, v):
     s = saving(a, b, day[p])
     s["weekly"] = saving(a, b, week[p])["ci"]
     s["changed"] = int(sum(choice[k][p] != choice[v][p]))
-    months = month[p]
-    dates, idx = np.unique(day[p], return_inverse=True)
+    _, idx = np.unique(day[p], return_inverse=True)
     dif = a - b
-    s["positiveDays"] = int((np.bincount(idx, weights=dif) > 0).sum())
-    s["equalDayMean"] = float((np.bincount(idx, weights=dif) / np.bincount(idx)).mean())
-    s["minLODO"] = float(
-        (
-            (dif.sum() - np.bincount(idx, weights=dif)) / (len(dif) - np.bincount(idx))
-        ).min()
-    )
+    daily_gain = np.bincount(idx, weights=dif)
+    daily_count = np.bincount(idx)
+    s["positiveDays"] = int((daily_gain > 0).sum())
+    s["equalDayMean"] = float((daily_gain / daily_count).mean())
+    s["minLODO"] = float(((dif.sum() - daily_gain) / (len(dif) - daily_count)).min())
     s["cap"] = float((a.clip(max=3600) - b.clip(max=3600)).mean())
-    # For the one-hour capped objective, a missing duration lies between
-    # the route's assumed walk + minimum transfer, and the cap.
-    # Equal decisions imply zero saving even if both outcomes are unknown.
+    # If both policies select the same route its unknown time cancels.
+    changed = choice[k] != choice[v]
     bounds = []
     for h in [1800, 3600, 7200]:
         low = np.where(np.isnan(y), [540, 720], np.minimum(y, h))
         high = np.where(np.isnan(y), h, np.minimum(y, h))
-        changed = choice[k] != choice[v]
         lo = np.where(changed, low[arr, choice[k]] - high[arr, choice[v]], 0)
         hi = np.where(changed, high[arr, choice[k]] - low[arr, choice[v]], 0)
         assert (lo <= hi).all() and np.all(lo[p] == hi[p])
@@ -140,7 +133,7 @@ def summarize(mask):
     delta = cost["point"] - cost["full"]
     out["groups"] = {}
     for b in (0, 1):
-        u = p & (absent(x)[:, 1] == b)
+        u = p & (missing_trains(x)[:, 1] == b)
         out["groups"][b] = [int(u.sum()), int(delta[u].sum()), float(delta[u].mean())]
     out["monthly"] = {}
     for m in np.unique(month[p]):
@@ -179,6 +172,6 @@ with open("robustness.json", "w") as fout:
 with gzip.open("decisions.csv.gz", "wt") as fout:
     w = csv.writer(fout)
     w.writerow(["day", "t", "run", "T_G", "T_O", "noG", "noO", *choice])
-    flags = absent(x).astype(int)
+    flags = missing_trains(x).astype(int)
     for i, r in enumerate(rows):
         w.writerow([*r[:5], *flags[i], *[v[i] for v in choice.values()]])

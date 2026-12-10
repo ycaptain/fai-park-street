@@ -6,13 +6,14 @@ import numpy as np
 sys.path.insert(0, "campus")
 from routes import stream, cases, Counter
 from fit import saving
+from columns import missing_trains
 
 C = json.load(open("campus/clock.json"))
 
 
 def data(rows):
     X, E, Y = [np.array([r[k] for r in rows]) for k in ("full", "eta", "y")]
-    return X[:, [17, 46]] == 0, E, Y
+    return missing_trains(X), E, Y
 
 
 tr = [r for r in stream("campus/rides_dev") if r["day"] < "2025-10"]
