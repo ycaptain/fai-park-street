@@ -76,19 +76,20 @@ def select(source, out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["select", "evaluate"])
+    parser.add_argument("mode", choices=["select", "prepare", "evaluate"])
     parser.add_argument("source", type=Path)
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     args.folder.mkdir(exist_ok=True)
     manifest = args.folder / "queries.json"
-    if args.mode == "select":
+    if args.mode in ("select", "prepare"):
         select(args.source, manifest)
-    else:
+    if args.mode in ("prepare", "evaluate"):
         assert (
             hashlib.sha256(manifest.read_bytes()).hexdigest()
             == manifest.with_suffix(".sha256").read_text().strip()
         )
         data = args.folder / "observations.csv"
         extract(args.source, data, DATES)
-        run(data, json.loads(manifest.read_text()), args.folder / "results.json")
+        if args.mode == "evaluate":
+            run(data, json.loads(manifest.read_text()), args.folder / "results.json")

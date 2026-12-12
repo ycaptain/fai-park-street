@@ -11,12 +11,12 @@ For my CS 5100 project, I used MBTA train records to replay both trips from the 
 
 That gives Green a three-minute advantage on foot. Can a shorter wait for Orange make up for it? The study compares rules for choosing a route using only information available when the Red Line reaches Park Street. Later train records tell us how long each trip would have taken.
 
-## Run the tests
+## Set up and run the tests
 
 The tests use small examples and need no transit data. From the repository root, use Python 3.10 and a POSIX shell with the `America/New_York` time zone database available.
 
 ```sh
-python3 -m venv .venv
+python3.10 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements.txt
 python3 study/test_routes.py -v
@@ -24,21 +24,19 @@ python3 study/test_routes.py -v
 
 ## Reproduce the paper
 
-You'll need the original project PDF. The station extracts are in its **`code.zip` attachment**, which isn't in this repository. Save the attachment in the repository root. If your PDF reader doesn't show it, use Poppler:
+With the environment above active, run these commands from the repository root on macOS or Linux. You need `curl` and about 1 GB for the download cache, plus room for the results. Choose a new output directory. No paper download or account is required.
 
 ```sh
-pdfdetach -savefile code.zip -o code.zip /path/to/Chenzhen_Yao_CS5100_Project.pdf
-```
-
-Choose a directory that doesn't exist yet. These steps run offline:
-
-```sh
-python3 prepare.py code.zip ../park-replay
+python3 reproduce.py ../park-replay
 sh ../park-replay/study/run.sh
 (cd ../park-replay/study && python3 figures.py)
 ```
 
-[prepare.py](prepare.py) checks the SHA-256 checksum of `code.zip` before extracting it. Each paper includes the scripts and data used for its results. The commands above run that copy, so you can use the [latest checkout](https://github.com/ycaptain/fai-park-street) without matching it to a particular commit.
+The first command downloads 618 MBTA service days and one month of Belgian train events. It checks each file against its SHA-256 digest and rebuilds the station extracts and pilot queries. The analysis and plotting commands run offline.
+
+Downloads are cached in `~/.cache/fai-park-street`. Use `--cache PATH` to change that location. If a download fails, rerun the same command to reuse verified files. A checksum mismatch stops preparation so a revised source cannot silently change the study.
+
+A successful run prints `Checks passed.` The winter comparison covers 9,463 paired departures. Table 1 reports a mean saving of 23.40 seconds over the point ETA rule.
 
 ## Read the results
 
@@ -60,8 +58,8 @@ In `decisions.csv.gz`, `0` means Green and `1` means Orange. A blank travel time
 
 The two averages answer different questions. **Full vs. Summary** counts every paired winter departure, including trips where both policies chose the same route. The **switch averages** in `decomposition.json` count only trips where the choice changed and both lines had a projected train.
 
-The appendices cover the [Belgian pilot](study/pilot/replay.py), [deadline penalties](study/balanced430/policy.py) and [Copley Square replay](study/balanced430/transfer/compare.py). The attachment includes the original winter protocol and notes on later exploratory comparisons.
+The appendices cover the [Belgian pilot](study/pilot/replay.py), [deadline penalties](study/balanced430/policy.py) and [Copley Square replay](study/balanced430/transfer/compare.py). See the [winter protocol](study/campus/protocol.md) and [exploratory analysis notes](study/extension.md) for the order of these comparisons.
 
 ## Data
 
-The PDF contains the station extracts and queries used in the paper. Boston records come from [MBTA LAMP](https://performancedata.mbta.com/). The Belgian pilot uses a subset of [RIDE Silver](https://huggingface.co/datasets/orailix/ride-silver) by Elliker and colleagues under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Refreshing the raw extracts separately requires DuckDB and may fetch revised records.
+Boston records come from [MBTA LAMP](https://performancedata.mbta.com/). The Belgian pilot uses a subset of [RIDE Silver](https://huggingface.co/datasets/orailix/ride-silver) by Elliker and colleagues under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). DuckDB filters the February 2025 records to 16 stations. The [input manifest](inputs.json) lists the Boston service dates and checksums.
