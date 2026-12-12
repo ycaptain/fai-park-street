@@ -1,41 +1,44 @@
-# Learning Subway Transfer Decisions from Incomplete Train Observations
+# Park Street transfer study
 
-Source for the CS 5100 Park Street transfer study. The decision is whether to leave the Red Line at Park Street for Green E or stay aboard to Downtown Crossing for Orange. Both routes end at Curry Student Center. The cost is seconds from the same starting event.
+At Park Street, should a rider take Green E or stay on Red for one more stop and transfer to Orange? Both routes end at Curry Student Center. The replay measures elapsed seconds from the same Red Line arrival.
 
-## Reproduce the paper
+## Run the study
 
-The public repository contains the implementation and instructions. The **original paper PDF** carries the archived station extracts, manifests, pilot queries and a matching copy of the source in one attachment named **code.zip**. Download the original PDF before extracting the attachment. A browser preview may hide attachments. Save it through the PDF reader's Attachments panel or use Poppler from the directory containing the paper.
-
-    pdfdetach -savefile code.zip -o code.zip paper.pdf
-
-Run the following in a fresh checkout with Python 3.10, a POSIX shell and time zone data for America/New_York. The output directory must be new. The package installation needs internet access unless packages are cached. The experiment itself runs offline.
+Use Python 3.10, a POSIX shell and the America/New_York time zone database. Run these commands from the repository root. The tests use small synthetic examples and work without the paper.
 
     python3 -m venv .venv
     . .venv/bin/activate
     python3 -m pip install -r requirements.txt
+    python3 study/test_routes.py -v
+
+For the full replay, download the original PDF. Save its attachment as `code.zip` in this directory. If your reader hides attachments, use Poppler with the path to the downloaded file.
+
+    pdfdetach -savefile code.zip -o code.zip /path/to/Chenzhen_Yao_CS5100_Project.pdf
+
+Choose an unused output directory. The remaining steps run offline.
+
     python3 prepare.py code.zip ../park-replay
     sh ../park-replay/study/run.sh
     (cd ../park-replay/study && python3 figures.py)
 
-The preparation step checks the ZIP checksum and matches each analysis script against this checkout. If the source has changed, use the revision printed in the PDF. Alternatively extract the ZIP into an empty directory, change to study and run the same shell script there. The five original campus study files have separate integrity checks.
+`prepare.py` checks the archive digest and compares the bundled scripts with this checkout. For the earlier PDF marked `e0d4ad1`, it uses the verified scripts inside that attachment. Each paper links to its exact revision on page 7.
 
-For a quick solver test without the paper or transit data, run these after installing the dependencies.
+## Read the results
 
-    python3 study/policy_search.py
-    (cd study && python3 -c 'from decision_tests import verify_sweep; verify_sweep()')
+The output directory is `../park-replay/study`. To print Tables 1–3 again without fitting any models, run `(cd ../park-replay/study && python3 article_tables.py)`. The three plots are in `figures/`.
 
-## Reading the implementation
+| Question | Code | Output |
+| --- | --- | --- |
+| What was visible when the rider chose? | [Trip reconstruction](study/cohort.py), [arrival estimates](study/campus/routes.py) | `eligible.csv.gz` |
+| Which route did each policy choose? | [Uniform-cost search](study/balanced430/ucs.py), [regression](study/campus/fit.py), [feature sets](study/columns.py), [comparisons](study/robustness.py) | `decisions.csv.gz` |
+| What did the exact and greedy trees learn? | [Policy search](study/policy_search.py), [evaluation](study/analyze.py) | `analysis.json` |
+| When did a different choice save time? | [Candidate groups](study/candidates.py), [threshold sweep](study/decision_tests.py), [switch costs](study/decomposition.py) | `candidates.json`, `decision_tests.json`, `decomposition.json` |
+| What if one trip cannot be reconstructed? | [Service checks and bounds](study/guard.py) | `guard.json` |
 
-| Paper | Implementation |
-|---|---|
-| Paired replay | [Observation and outcome construction](study/cohort.py) and [original time projections](study/campus/routes.py) |
-| Route choice | [Priority queue](study/balanced430/ucs.py), [gap regression](study/campus/fit.py), [feature comparison](study/robustness.py) |
-| Direct optimization | [Depth-limited policy search](study/policy_search.py), [threshold sweep and transfer sensitivity](study/decision_tests.py) |
-| Candidate and coverage analysis | [Subgroup decomposition](study/candidates.py), [service check and missing-outcome bounds](study/guard.py) |
-| Threshold errors and the February connection | [Switch costs, day sensitivity and boarding times](study/decomposition.py) |
-| Supporting experiments | [Replanning](study/pilot/replay.py), [late penalty sweep](study/balanced430/policy.py), [destination change](study/balanced430/transfer/compare.py) |
-| Consistency checks | [Independent totals](study/verify.py), [article tables](study/article_tables.py), [plots](study/figures.py) |
+In `decisions.csv.gz`, 0 means Green and 1 means Orange. Blank travel times are unknown. A saving is the baseline time minus the alternative time. For example, the Full vs. Summary result averages across all paired winter departures. The switch means in `decomposition.json` cover only changed choices with a projected train on both lines.
 
-The script checks the principal tables and writes decomposition.json. The switch averages there use only changed decisions with candidates on both lines. The overall comparison includes every paired winter departure. The derived decisions.csv.gz records the choices for eligible departures. A 0 selects Green and a 1 selects Orange. Blank times denote unobserved outcomes. For each comparison, the reported saving is the baseline's realized time minus the alternative's time. Only the explicitly labeled bounds include incomplete journeys. The winter protocol and later exploratory tests are documented separately inside the attachment.
+The appendices cover the [Belgian pilot](study/pilot/replay.py), [deadline penalties](study/balanced430/policy.py) and [Copley Square replay](study/balanced430/transfer/compare.py). The attachment includes the original winter protocol and notes on later exploratory comparisons.
 
-Transit sources include [MBTA LAMP](https://performancedata.mbta.com/) for Boston and [RIDE Silver](https://huggingface.co/datasets/orailix/ride-silver) by Elliker and colleagues for the Belgian pilot. The pilot uses a station and time subset under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Optional raw data refresh scripts require DuckDB and may yield a different archive vintage.
+## Data
+
+The PDF contains the station extracts and queries used in the paper. Boston records come from [MBTA LAMP](https://performancedata.mbta.com/). The Belgian pilot uses a subset of [RIDE Silver](https://huggingface.co/datasets/orailix/ride-silver) by Elliker and colleagues under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Refreshing the raw extracts separately requires DuckDB and may fetch revised records.
