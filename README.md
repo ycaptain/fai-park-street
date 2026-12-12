@@ -38,7 +38,7 @@ sh ../park-replay/study/run.sh
 (cd ../park-replay/study && python3 figures.py)
 ```
 
-[prepare.py](prepare.py) checks the SHA-256 checksum of `code.zip` before extracting it. Both versions of the paper include their own scripts and data. The commands above run that copy, so you can use the [latest checkout](https://github.com/ycaptain/fai-park-street) without matching it to a particular commit.
+[prepare.py](prepare.py) checks the SHA-256 checksum of `code.zip` before extracting it. Each paper includes the scripts and data used for its results. The commands above run that copy, so you can use the [latest checkout](https://github.com/ycaptain/fai-park-street) without matching it to a particular commit.
 
 ## Read the results
 
