@@ -38,7 +38,7 @@ sh ../park-replay/study/run.sh
 (cd ../park-replay/study && python3 figures.py)
 ```
 
-[prepare.py](prepare.py) checks the archive checksum and compares the scripts with this checkout. For the earlier paper labeled `e0d4ad1`, it extracts the bundled scripts for that version instead.
+[prepare.py](prepare.py) checks the SHA-256 checksum of `code.zip` before extracting it. Both versions of the paper include their own scripts and data. The commands above run that copy, so you can use the [latest checkout](https://github.com/ycaptain/fai-park-street) without matching it to a particular commit.
 
 ## Read the results
 
