@@ -54,6 +54,14 @@ Look in `../park-replay/study` for the files below and in its `figures/` subdire
 | When did a different choice save time? | [Candidate groups](study/candidates.py), [threshold sweep](study/decision_tests.py), [switch costs](study/decomposition.py) | `candidates.json`, `decision_tests.json`, `decomposition.json` |
 | What if one trip cannot be reconstructed? | [Service checks and bounds](study/guard.py) | `guard.json` |
 
+To check the February example, refit the 65-column model, and verify the additional winter comparisons, run this from the repository root after the replay.
+
+```sh
+python3 study/check_paper.py ../park-replay/study
+```
+
+This checks all 9,463 winter choices and prints the path through tree 74, the exact and greedy policies’ gains and losses, the comparisons excluding January 19, and Summary versus corrected ETA. The tree inspection uses the pinned scikit-learn version.
+
 In `decisions.csv.gz`, `0` means Green and `1` means Orange. A blank travel time means the trip couldn’t be reconstructed. Positive savings mean the alternative was faster by that many seconds.
 
 The two averages answer different questions. **Full vs. Summary** counts every paired winter departure, including trips where both policies chose the same route. The **switch averages** in `decomposition.json` count only trips where the choice changed and both lines had a projected train.
